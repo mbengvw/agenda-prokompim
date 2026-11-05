@@ -234,12 +234,6 @@ class ActivityController extends Controller
             $rows[] = "Lokasi: {$location}";
             $rows[] = "Penyelenggara: {$organizer}";
 
-            if ($activity->dress_code) {
-                $rows[] = "Pakaian: {$activity->dress_code}";
-            }
-            if ($companions) {
-                $rows[] = "Pendamping: {$companions}";
-            }
             if ($activity->contact_person_name) {
                 $cp = "Narahubung: {$activity->contact_person_name}";
                 $rows[] = $cp;
@@ -249,6 +243,15 @@ class ActivityController extends Controller
                     $rows[] = "No. HP: {$activity->contact_person_phone}";
                 }
             }
+
+            if ($activity->dress_code) {
+                $rows[] = "Pakaian: {$activity->dress_code}";
+            }
+            
+            if ($companions) {
+                $rows[] = "Pendamping: {$companions}";
+            }
+
             if ($activity->protocolOfficer) {
                 $prot = "PIC Protokol: {$activity->protocolOfficer->name}";
                 $rows[] = $prot;
