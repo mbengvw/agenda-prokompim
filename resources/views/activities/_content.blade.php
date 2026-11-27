@@ -909,6 +909,7 @@
                 ['value' => 'mingguan', 'label' => 'Mingguan', 'desc' => 'Senin - Minggu'],
                 ['value' => 'bulanan', 'label' => 'Bulanan', 'desc' => 'Satu bulan penuh'],
                 ['value' => 'tahunan', 'label' => 'Tahunan', 'desc' => 'Satu tahun penuh'],
+                ['value' => 'rentang', 'label' => 'Rentang Tanggal', 'desc' => 'Pilih tanggal mulai & akhir', 'full' => true],
             ];
         @endphp
         <div
@@ -916,15 +917,30 @@
                 open: false,
                 period: 'harian',
                 date: '{{ $dateFilter ?? \Carbon\Carbon::today()->toDateString() }}',
+                startDate: '{{ $dateFilter ?? \Carbon\Carbon::today()->toDateString() }}',
+                endDate: '{{ $dateFilter ?? \Carbon\Carbon::today()->toDateString() }}',
                 leaderId: '{{ $exportLeaderId }}',
+                get isRange() {
+                    return this.period === 'rentang';
+                },
+                get isRangeValid() {
+                    return !this.isRange || (this.startDate && this.endDate && this.endDate >= this.startDate);
+                },
                 get printUrl() {
                     const url = new URL('{{ route('activities.export-pdf-table') }}', window.location.origin);
                     url.searchParams.set('date', this.date);
                     url.searchParams.set('leader_id', this.leaderId);
                     url.searchParams.set('period', this.period);
+                    if (this.isRange) {
+                        url.searchParams.set('start_date', this.startDate);
+                        url.searchParams.set('end_date', this.endDate);
+                    }
                     return url.toString();
                 },
                 print() {
+                    if (!this.isRangeValid) {
+                        return;
+                    }
                     window.open(this.printUrl, '_blank');
                     this.open = false;
                 }
@@ -985,7 +1001,7 @@
                     </div>
 
                     <div class="flex-1 overflow-y-auto px-5 py-4">
-                        <p class="text-xs text-gray-500 mb-3">
+                        <p class="text-xs text-gray-500 mb-3" x-show="!isRange">
                             Periode dihitung dari tanggal yang dipilih:
                             <strong
                                 class="text-gray-700">{{ \Carbon\Carbon::parse($dateFilter ?? \Carbon\Carbon::today()->toDateString())->translatedFormat('l, j F Y') }}</strong>
@@ -994,7 +1010,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             @foreach ($pdfPeriodOptions as $option)
                                 <label
-                                    class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer transition-all"
+                                    class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer transition-all {{ ! empty($option['full']) ? 'sm:col-span-2' : '' }}"
                                     :class="period === '{{ $option['value'] }}' ?
                                         'border-blue-600 bg-blue-50 ring-1 ring-blue-600' :
                                         'border-gray-200 hover:bg-gray-50'">
@@ -1013,6 +1029,23 @@
                                 </label>
                             @endforeach
                         </div>
+
+                        <div x-show="isRange" x-cloak class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block">
+                                <span class="block text-xs font-semibold text-gray-600 mb-1">Tanggal Mulai</span>
+                                <input type="date" x-model="startDate" :max="endDate || null"
+                                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                            <label class="block">
+                                <span class="block text-xs font-semibold text-gray-600 mb-1">Tanggal Akhir</span>
+                                <input type="date" x-model="endDate" :min="startDate || null"
+                                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+
+                        <p x-show="isRange && !isRangeValid" x-cloak class="mt-2 text-xs text-red-600">
+                            Tanggal akhir harus sama atau setelah tanggal mulai.
+                        </p>
                     </div>
 
                     <div class="px-5 py-4 border-t border-gray-100 shrink-0 flex items-center justify-between gap-3">
@@ -1020,8 +1053,8 @@
                             class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
                             Batal
                         </button>
-                        <button @click="print()"
-                            class="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all">
+                        <button @click="print()" :disabled="!isRangeValid"
+                            class="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />

@@ -144,7 +144,7 @@
             <div class="brand-subtitle">LEAD-IT | Leadership Agenda Integration Tool</div>
         </div>
         <h1>Tabel Agenda Kegiatan &mdash; {{ strtoupper($leader->position) }}</h1>
-        <p class="period-label">Periode {{ ucfirst($period) }}: {{ $dateFormatted }}</p>
+        <p class="period-label">Periode {{ $period === 'rentang' ? 'Rentang Tanggal' : ucfirst($period) }}: {{ $dateFormatted }}</p>
         <hr class="divider">
     </div>
 
@@ -253,7 +253,7 @@
 
     <div class="summary-row">
         Total agenda: <strong>{{ $activities->count() }}</strong>
-        &nbsp;|&nbsp; Periode: <strong>{{ ucfirst($period) }}</strong> ({{ $dateFormatted }})
+        &nbsp;|&nbsp; Periode: <strong>{{ $period === 'rentang' ? 'Rentang Tanggal' : ucfirst($period) }}</strong> ({{ $dateFormatted }})
     </div>
 
     <div class="footer">

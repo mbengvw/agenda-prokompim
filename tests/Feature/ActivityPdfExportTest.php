@@ -68,6 +68,33 @@ test('table pdf export supports yearly period', function () {
         ->assertDownload('Tabel_Agenda_Bupati_Test_tahunan_2026-10-27.pdf');
 });
 
+test('table pdf export supports date range period', function () {
+    $this->actingAs($this->user)
+        ->get(route('activities.export-pdf-table', [
+            'leader_id' => $this->bupati->id,
+            'date' => '2026-10-27',
+            'period' => 'rentang',
+            'start_date' => '2026-10-01',
+            'end_date' => '2026-10-15',
+        ]))
+        ->assertOk()
+        ->assertDownload('Tabel_Agenda_Bupati_Test_rentang_2026-10-01_2026-10-15.pdf');
+});
+
+test('table pdf export rejects reversed date range', function () {
+    $this->actingAs($this->user)
+        ->from(route('activities.index'))
+        ->get(route('activities.export-pdf-table', [
+            'leader_id' => $this->bupati->id,
+            'date' => '2026-10-27',
+            'period' => 'rentang',
+            'start_date' => '2026-10-15',
+            'end_date' => '2026-10-01',
+        ]))
+        ->assertRedirect(route('activities.index'))
+        ->assertSessionHas('error', 'Tanggal akhir harus sama atau setelah tanggal mulai.');
+});
+
 test('table pdf export falls back to daily for unknown period', function () {
     $this->actingAs($this->user)
         ->get(route('activities.export-pdf-table', [

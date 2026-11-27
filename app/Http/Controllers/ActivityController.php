@@ -15,6 +15,7 @@ use App\Services\ActivityDispositionService;
 use App\Services\ActivityService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -72,7 +73,7 @@ class ActivityController extends Controller
     }
 
     /**
-     * Export semua agenda dalam format tabel untuk periode harian, mingguan, bulanan, atau tahunan.
+     * Export semua agenda dalam format tabel untuk periode harian, mingguan, bulanan, tahunan, atau rentang tanggal.
      */
     public function exportPdfTable(Request $request)
     {
@@ -84,12 +85,32 @@ class ActivityController extends Controller
             return redirect()->back()->withErrors('Pimpinan harus dipilih untuk mencetak PDF.');
         }
 
-        if (! in_array($periodFilter, ['harian', 'mingguan', 'bulanan', 'tahunan'], true)) {
+        if (! in_array($periodFilter, ['harian', 'mingguan', 'bulanan', 'tahunan', 'rentang'], true)) {
             $periodFilter = 'harian';
         }
 
+        if ($periodFilter === 'rentang') {
+            $startInput = $request->input('start_date');
+            $endInput = $request->input('end_date');
+
+            if (! $startInput || ! $endInput) {
+                return redirect()->back()->with('error', 'Tanggal mulai dan tanggal akhir wajib diisi untuk rentang tanggal.');
+            }
+
+            try {
+                $rangeStart = Carbon::parse($startInput);
+                $rangeEnd = Carbon::parse($endInput);
+            } catch (InvalidFormatException) {
+                return redirect()->back()->with('error', 'Format tanggal rentang tidak valid.');
+            }
+
+            if ($rangeEnd->lt($rangeStart)) {
+                return redirect()->back()->with('error', 'Tanggal akhir harus sama atau setelah tanggal mulai.');
+            }
+        }
+
         $leader = Leader::findOrFail($leaderId);
-        $period = $this->resolvePrintPeriod($dateFilter, $periodFilter);
+        $period = $this->resolvePrintPeriod($dateFilter, $periodFilter, $request);
 
         $activities = Activity::with(['leader', 'location', 'organization', 'protocolOfficer', 'companions'])
             ->whereDate('activity_date', '>=', $period['start']->toDateString())
@@ -112,7 +133,7 @@ class ActivityController extends Controller
         ])->setPaper('a4', 'landscape');
 
         $fileName = 'Tabel_Agenda_'.str_replace(' ', '_', $leader->short_name ?: $leader->name)
-            ."_{$period['period']}_{$dateFilter->toDateString()}.pdf";
+            ."_{$period['period']}_{$period['fileSuffix']}.pdf";
 
         return $pdf->download($fileName);
     }
@@ -120,27 +141,36 @@ class ActivityController extends Controller
     /**
      * Menentukan rentang tanggal cetak berdasarkan periode yang dipilih.
      *
-     * @return array{period: string, start: Carbon, end: Carbon, label: string}
+     * @return array{period: string, start: Carbon, end: Carbon, label: string, fileSuffix: string}
      */
-    private function resolvePrintPeriod(Carbon $date, string $period): array
+    private function resolvePrintPeriod(Carbon $date, string $period, Request $request): array
     {
-        if ($period === 'mingguan') {
+        if ($period === 'rentang') {
+            $start = Carbon::parse($request->input('start_date'))->startOfDay();
+            $end = Carbon::parse($request->input('end_date'))->endOfDay();
+            $label = $start->translatedFormat('j F Y').' s.d. '.$end->translatedFormat('j F Y');
+            $fileSuffix = $start->toDateString().'_'.$end->toDateString();
+        } elseif ($period === 'mingguan') {
             $start = $date->copy()->startOfWeek(Carbon::MONDAY);
             $end = $date->copy()->endOfWeek(Carbon::SUNDAY);
             $label = $start->translatedFormat('j F Y').' s.d. '.$end->translatedFormat('j F Y');
+            $fileSuffix = $date->toDateString();
         } elseif ($period === 'bulanan') {
             $start = $date->copy()->startOfMonth();
             $end = $date->copy()->endOfMonth();
             $label = $start->translatedFormat('F Y');
+            $fileSuffix = $date->toDateString();
         } elseif ($period === 'tahunan') {
             $start = $date->copy()->startOfYear();
             $end = $date->copy()->endOfYear();
             $label = 'Tahun '.$start->translatedFormat('Y');
+            $fileSuffix = $date->toDateString();
         } else {
             $period = 'harian';
             $start = $date->copy()->startOfDay();
             $end = $date->copy()->endOfDay();
             $label = $date->translatedFormat('l, j F Y');
+            $fileSuffix = $date->toDateString();
         }
 
         return [
@@ -148,6 +178,7 @@ class ActivityController extends Controller
             'start' => $start,
             'end' => $end,
             'label' => $label,
+            'fileSuffix' => $fileSuffix,
         ];
     }
 
@@ -247,7 +278,7 @@ class ActivityController extends Controller
             if ($activity->dress_code) {
                 $rows[] = "Pakaian: {$activity->dress_code}";
             }
-            
+
             if ($companions) {
                 $rows[] = "Pendamping: {$companions}";
             }
