@@ -927,7 +927,13 @@
                     return !this.isRange || (this.startDate && this.endDate && this.endDate >= this.startDate);
                 },
                 get printUrl() {
-                    const url = new URL('{{ route('activities.export-pdf-table') }}', window.location.origin);
+                    return this.buildUrl('{{ route('activities.export-pdf-table') }}');
+                },
+                get csvUrl() {
+                    return this.buildUrl('{{ route('activities.export-csv') }}');
+                },
+                buildUrl(base) {
+                    const url = new URL(base, window.location.origin);
                     url.searchParams.set('date', this.date);
                     url.searchParams.set('leader_id', this.leaderId);
                     url.searchParams.set('period', this.period);
@@ -949,7 +955,7 @@
 
             <button @click="open = true"
                 class="fixed bottom-24 right-6 z-50 bg-blue-600 text-white p-3.5 rounded-full shadow-lg hover:bg-blue-700 hover:shadow-xl hover:scale-105 transition-all duration-300 flex items-center justify-center group"
-                title="Export Tabel PDF (pilih periode)">
+                title="Export Tabel Agenda (PDF / CSV Google Calendar)">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -957,7 +963,7 @@
                 </svg>
                 <span
                     class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-xs group-hover:opacity-100 group-hover:ml-2 group-hover:mr-1 transition-all duration-300 ease-in-out font-bold text-sm">
-                    Tabel PDF
+                    Export Tabel
                 </span>
             </button>
 
@@ -987,8 +993,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900 text-sm leading-tight">Cetak Tabel PDF</h3>
-                                <p class="text-xs text-gray-500">Pilih periode laporan</p>
+                                <h3 class="font-bold text-gray-900 text-sm leading-tight">Export Tabel Agenda</h3>
+                                <p class="text-xs text-gray-500">Unduh CSV Google Calendar atau cetak PDF</p>
                             </div>
                         </div>
                         <button @click="open = false"
@@ -1048,19 +1054,34 @@
                         </p>
                     </div>
 
-                    <div class="px-5 py-4 border-t border-gray-100 shrink-0 flex items-center justify-between gap-3">
+                    <div class="px-5 py-4 border-t border-gray-100 shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
                         <button @click="open = false"
-                            class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                            class="w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
                             Batal
                         </button>
-                        <button @click="print()" :disabled="!isRangeValid"
-                            class="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            Cetak PDF
-                        </button>
+                        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                            <a :href="csvUrl"
+                                @click="!isRangeValid ? $event.preventDefault() : (open = false)"
+                                :class="!isRangeValid ? 'pointer-events-none opacity-50' : ''"
+                                :tabindex="isRangeValid ? 0 : -1"
+                                :aria-disabled="!isRangeValid"
+                                class="flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-all"
+                                title="Unduh CSV untuk diimpor ke Google Calendar">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Unduh CSV
+                            </a>
+                            <button @click="print()" :disabled="!isRangeValid"
+                                class="flex items-center justify-center gap-2 px-5 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                Cetak PDF
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -16,8 +16,10 @@ use App\Services\ActivityService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityController extends Controller
 {
@@ -77,40 +79,20 @@ class ActivityController extends Controller
      */
     public function exportPdfTable(Request $request)
     {
-        $dateFilter = Carbon::parse($request->input('date', Carbon::today()->toDateString()));
         $leaderId = $request->input('leader_id');
-        $periodFilter = (string) $request->input('period', 'harian');
 
         if (! $leaderId) {
             return redirect()->back()->withErrors('Pimpinan harus dipilih untuk mencetak PDF.');
         }
 
-        if (! in_array($periodFilter, ['harian', 'mingguan', 'bulanan', 'tahunan', 'rentang'], true)) {
-            $periodFilter = 'harian';
-        }
+        $periodInput = $this->resolvePeriodInput($request);
 
-        if ($periodFilter === 'rentang') {
-            $startInput = $request->input('start_date');
-            $endInput = $request->input('end_date');
-
-            if (! $startInput || ! $endInput) {
-                return redirect()->back()->with('error', 'Tanggal mulai dan tanggal akhir wajib diisi untuk rentang tanggal.');
-            }
-
-            try {
-                $rangeStart = Carbon::parse($startInput);
-                $rangeEnd = Carbon::parse($endInput);
-            } catch (InvalidFormatException) {
-                return redirect()->back()->with('error', 'Format tanggal rentang tidak valid.');
-            }
-
-            if ($rangeEnd->lt($rangeStart)) {
-                return redirect()->back()->with('error', 'Tanggal akhir harus sama atau setelah tanggal mulai.');
-            }
+        if ($periodInput instanceof RedirectResponse) {
+            return $periodInput;
         }
 
         $leader = Leader::findOrFail($leaderId);
-        $period = $this->resolvePrintPeriod($dateFilter, $periodFilter, $request);
+        $period = $this->resolvePrintPeriod($periodInput['date'], $periodInput['period'], $request);
 
         $activities = Activity::with(['leader', 'location', 'organization', 'protocolOfficer', 'companions'])
             ->whereDate('activity_date', '>=', $period['start']->toDateString())
@@ -136,6 +118,46 @@ class ActivityController extends Controller
             ."_{$period['period']}_{$period['fileSuffix']}.pdf";
 
         return $pdf->download($fileName);
+    }
+
+    /**
+     * Memvalidasi input periode export dan mengembalikan tanggal acuannya.
+     *
+     * @return array{date: Carbon, period: string}|RedirectResponse
+     */
+    private function resolvePeriodInput(Request $request): array|RedirectResponse
+    {
+        $dateFilter = Carbon::parse($request->input('date', Carbon::today()->toDateString()));
+        $periodFilter = (string) $request->input('period', 'harian');
+
+        if (! in_array($periodFilter, ['harian', 'mingguan', 'bulanan', 'tahunan', 'rentang'], true)) {
+            $periodFilter = 'harian';
+        }
+
+        if ($periodFilter === 'rentang') {
+            $startInput = $request->input('start_date');
+            $endInput = $request->input('end_date');
+
+            if (! $startInput || ! $endInput) {
+                return redirect()->back()->with('error', 'Tanggal mulai dan tanggal akhir wajib diisi untuk rentang tanggal.');
+            }
+
+            try {
+                $rangeStart = Carbon::parse($startInput);
+                $rangeEnd = Carbon::parse($endInput);
+            } catch (InvalidFormatException) {
+                return redirect()->back()->with('error', 'Format tanggal rentang tidak valid.');
+            }
+
+            if ($rangeEnd->lt($rangeStart)) {
+                return redirect()->back()->with('error', 'Tanggal akhir harus sama atau setelah tanggal mulai.');
+            }
+        }
+
+        return [
+            'date' => $dateFilter,
+            'period' => $periodFilter,
+        ];
     }
 
     /**
@@ -179,6 +201,173 @@ class ActivityController extends Controller
             'end' => $end,
             'label' => $label,
             'fileSuffix' => $fileSuffix,
+        ];
+    }
+
+    /**
+     * Export agenda ke CSV yang kompatibel dengan fitur import Google Calendar.
+     */
+    public function exportCsv(Request $request): StreamedResponse|RedirectResponse
+    {
+        $leaderId = $request->input('leader_id');
+
+        if (! $leaderId) {
+            return redirect()->back()->withErrors('Pimpinan harus dipilih untuk mengunduh CSV.');
+        }
+
+        $periodInput = $this->resolvePeriodInput($request);
+
+        if ($periodInput instanceof RedirectResponse) {
+            return $periodInput;
+        }
+
+        $leader = Leader::findOrFail($leaderId);
+        $period = $this->resolvePrintPeriod($periodInput['date'], $periodInput['period'], $request);
+
+        $activities = Activity::with(['leader', 'location', 'organization', 'protocolOfficer', 'companions'])
+            ->whereDate('activity_date', '>=', $period['start']->toDateString())
+            ->whereDate('activity_date', '<=', $period['end']->toDateString())
+            ->whereIn('status', ['approved', 'submitted', 'draft', 'revision'])
+            ->where(function ($q) use ($leaderId) {
+                $q->where('leader_id', $leaderId)
+                    ->orWhere('original_leader_id', $leaderId);
+            })
+            ->orderBy('activity_date')
+            ->orderBy('start_time')
+            ->get();
+
+        $fileName = 'Agenda_Google_Calendar_'
+            .str_replace(' ', '_', $leader->short_name ?: $leader->name)
+            ."_{$period['period']}_{$period['fileSuffix']}.csv";
+
+        return response()->streamDownload(function () use ($activities) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Subject',
+                'Start Date',
+                'Start Time',
+                'End Date',
+                'End Time',
+                'All Day Event',
+                'Description',
+                'Location',
+                'Private',
+            ], ',', '"', '');
+
+            foreach ($activities as $activity) {
+                fputcsv($handle, $this->toGoogleCalendarRow($activity), ',', '"', '');
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Mengubah agenda menjadi satu baris CSV sesuai format Google Calendar.
+     *
+     * @return array<int, string>
+     */
+    private function toGoogleCalendarRow(Activity $activity): array
+    {
+        $isAllDay = $activity->is_tentative || ! $activity->start_time;
+
+        $startDate = $activity->activity_date->copy();
+        $endDate = $startDate->copy();
+        $startTime = '';
+        $endTime = '';
+
+        if (! $isAllDay) {
+            $start = Carbon::parse($activity->start_time);
+            $end = $activity->end_time
+                ? Carbon::parse($activity->end_time)
+                : $start->copy()->addHour();
+
+            if ($end->lessThan($start)) {
+                $end->addDay();
+            } elseif ($end->equalTo($start)) {
+                $end->addHour();
+            }
+
+            if (! $end->isSameDay($start)) {
+                $endDate->addDay();
+            }
+
+            $startTime = $start->format('g:i A');
+            $endTime = $end->format('g:i A');
+        }
+
+        $location = $activity->location_id
+            ? ($activity->location?->name ?? '')
+            : ($activity->location_text ?? '');
+
+        $organizer = $activity->organization_id
+            ? ($activity->organization?->name ?? '')
+            : ($activity->organizer_text ?? '');
+
+        $description = [];
+
+        if ($activity->description) {
+            $description[] = $activity->description;
+        }
+
+        if ($activity->is_tentative) {
+            $description[] = 'Waktu: Tentatif (belum ditentukan)';
+        }
+
+        if ($activity->leader) {
+            $description[] = 'Pimpinan: '.$activity->leader->position;
+        }
+
+        if ($organizer) {
+            $description[] = 'Penyelenggara: '.$organizer;
+        }
+
+        if ($activity->contact_person_name) {
+            $contact = 'Narahubung: '.$activity->contact_person_name;
+
+            if ($activity->contact_person_phone) {
+                $contact .= ' ('.$activity->contact_person_phone.')';
+            }
+
+            $description[] = $contact;
+        }
+
+        if ($activity->dress_code) {
+            $description[] = 'Pakaian: '.$activity->dress_code;
+        }
+
+        if ($activity->companions->isNotEmpty()) {
+            $description[] = 'Pendamping: '.$activity->companions
+                ->pluck('position')
+                ->map(fn ($position) => Str::title((string) $position))
+                ->join(', ');
+        }
+
+        if ($activity->protocolOfficer) {
+            $protocol = 'PIC Protokol: '.$activity->protocolOfficer->name;
+
+            if ($activity->protocolOfficer->phone) {
+                $protocol .= ' ('.$activity->protocolOfficer->phone.')';
+            }
+
+            $description[] = $protocol;
+        }
+
+        if ($activity->info) {
+            $description[] = 'Info: '.$activity->info;
+        }
+
+        return [
+            $activity->title,
+            $startDate->format('m/d/Y'),
+            $startTime,
+            $endDate->format('m/d/Y'),
+            $endTime,
+            $isAllDay ? 'True' : 'False',
+            implode("\n", $description),
+            $location,
+            'False',
         ];
     }
 

@@ -50,7 +50,8 @@ test('ajax filter request renders table pdf period options', function () {
             'X-Requested-With' => 'XMLHttpRequest',
         ])
         ->assertOk()
-        ->assertSee('Cetak Tabel PDF')
+        ->assertSee('Export Tabel Agenda')
+        ->assertSee('Unduh CSV')
         ->assertSee('Harian')
         ->assertSee('Mingguan')
         ->assertSee('Bulanan')
