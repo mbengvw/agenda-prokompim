@@ -10,6 +10,7 @@ use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProtocolOfficerController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SessionController;
 use App\Http\Controllers\UserController;
 use App\Models\Activity;
 use Illuminate\Support\Facades\Route;
@@ -82,6 +83,8 @@ Route::middleware('auth')->group(function () {
         // User & Role Management
         Route::resource('users', UserController::class);
         Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+        Route::get('sessions', [SessionController::class, 'index'])->name('sessions.index');
+        Route::delete('users/{user}/sessions', [SessionController::class, 'destroy'])->name('users.sessions.destroy');
         Route::resource('roles', RoleController::class);
         Route::resource('permissions', PermissionController::class);
     });

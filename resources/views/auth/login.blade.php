@@ -39,9 +39,10 @@
         <!-- Remember Me -->
         <div class="block mt-4">
             <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 transition-colors" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
+                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 transition-colors" name="remember" checked>
+                <span class="ms-2 text-sm text-gray-600">{{ __('Tetap masuk di perangkat ini') }}</span>
             </label>
+            <p class="ms-6 mt-1 text-xs text-gray-500">{{ __('Tidak perlu login ulang hingga 400 hari. Jangan centang jika perangkat dipakai bersama.') }}</p>
         </div>
 
         <div class="flex items-center justify-center mt-8">

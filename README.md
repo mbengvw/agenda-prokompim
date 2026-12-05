@@ -1,58 +1,94 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SIPANDA
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Sistem Informasi Agenda Pimpinan Daerah (SIPANDA)** membantu pencatatan, pemeriksaan, persetujuan, distribusi, dan publikasi agenda pimpinan daerah.
 
-## About Laravel
+## Dokumentasi
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- [Dokumentasi teknis](docs/README.md) — arsitektur, alur bisnis, model data, role, route, instalasi, dan pemeliharaan.
+- [Panduan Pengguna SIPANDA](PANDUAN_PENGGUNA.md) — cara menggunakan agenda, disposisi, master data, dan administrasi akun.
+- [Buku panduan versi cetak](docs/cetak/panduan-pengguna-sipanda.pdf) — PDF A4 siap cetak; versi DOCX ada di [`docs/cetak`](docs/cetak/README.md).
+- Dokumen ini — ringkasan sistem dan petunjuk instalasi/pemeliharaan teknis.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur utama
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Pengelolaan agenda kegiatan dengan tanggal, waktu tentatif, lokasi, penyelenggara, pimpinan, pendamping, pakaian, kontak, PIC protokol, dan ajudan.
+- Alur verifikasi oleh staf dan Kabag Protokol, termasuk revisi, persetujuan, dan penolakan.
+- Konfirmasi hadir, tidak hadir, atau disposisi agenda oleh ajudan.
+- Filter dan tampilan agenda serta ekspor PDF, CSV, dan format untuk dibagikan melalui WhatsApp.
+- Master data pimpinan, lokasi, organisasi, petugas protokol, dan pakaian.
+- Pengelolaan pengguna, role, serta permission oleh admin.
 
-## Learning Laravel
+## Peran aplikasi
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Role yang tersedia pada seeder: `admin`, `staf_protokol`, `kabag_protokol`, `ajudan_bupati`, `ajudan_wabup`, `ajudan_sekda`, `sekpri_bupati`, `sekpri_wabup`, dan `sekpri_sekda`. Hak atas tindakan agenda bergantung pada role, pimpinan yang terhubung ke akun, dan status agenda. Ringkasan alurnya ada di [panduan pengguna](PANDUAN_PENGGUNA.md).
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Teknologi
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- PHP ^8.3 (panduan proyek menyatakan runtime PHP 8.5)
+- Laravel ^13.17
+- Spatie Laravel Permission ^8.3
+- Blade, Alpine.js, Tailwind CSS, dan Vite
+- DomPDF untuk ekspor PDF
 
-## Agentic Development
+Versi di atas berasal dari batas versi pada `composer.json` dan `package.json`; versi terpasang dapat berbeda sesuai lockfile.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Menjalankan di lingkungan pengembangan
+
+Persyaratan: PHP dan ekstensi yang dibutuhkan Laravel, Composer, Node.js/npm, serta basis data yang sesuai konfigurasi `.env`.
+
+1. Pasang dependensi PHP:
+
+   ```bash
+   composer install
+   ```
+
+2. Siapkan konfigurasi lokal dan kunci aplikasi:
+
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+   Atur koneksi basis data pada `.env`.
+
+3. Jalankan migrasi dan data awal:
+
+   ```bash
+   php artisan migrate --seed
+   ```
+
+4. Pasang dependensi frontend dan jalankan Vite:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+5. Di terminal lain, jalankan aplikasi:
+
+   ```bash
+   php artisan serve
+   ```
+
+Seeder bawaan (`DatabaseSeeder`) membuat akun contoh `*@example.com` dengan kata sandi `password` dan data pimpinan/pakaian. `RoleSeeder` — yang membuat 9 role operasional beserta akun ujinya — tidak dipanggil otomatis; jalankan `php artisan db:seed --class=RoleSeeder` bila diperlukan. Akun tersebut hanya untuk lingkungan lokal/uji; tetapkan kredensial aman dan jangan gunakan kredensial bawaan di lingkungan yang dapat diakses pengguna.
+
+## Perintah pemeliharaan umum
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan migrate --force
+php artisan optimize:clear
+npm run build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Sebelum pembaruan produksi, buat dan verifikasi backup basis data serta berkas unggahan sesuai prosedur operasional instansi. Simpan rahasia produksi di pengelola rahasia atau konfigurasi server, bukan di repositori.
 
-## Contributing
+## Struktur data ringkas
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Entitas utama mencakup pengguna dan role, pimpinan, lokasi, organisasi, petugas protokol, pakaian, agenda, pendamping agenda, disposisi, permintaan agenda, dan log aktivitas. Migrasi di `database/migrations` menjadi sumber definisi struktur basis data.
 
-## Code of Conduct
+## Catatan operasional
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Daftarkan akun dan hubungkan akun ajudan/sekpri ke data pimpinan yang benar agar penyaringan agenda dan disposisi sesuai.
+- Pastikan data master aktif dan mutakhir sebelum dipakai saat memasukkan agenda.
+- Agenda berstatus draf, diajukan, revisi, disetujui, ditolak, atau dibatalkan; ketersediaan tombol tindakan mengikuti role.
+- Panduan ini disusun dari kode aplikasi. Sesuaikan bagian operasional (alamat aplikasi, kontak dukungan, kebijakan backup, dan penanggung jawab) dengan lingkungan instansi sebelum dibagikan.
