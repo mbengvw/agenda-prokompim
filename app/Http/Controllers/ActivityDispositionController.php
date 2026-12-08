@@ -12,7 +12,9 @@ class ActivityDispositionController extends Controller
 
     public function store(Request $request, Activity $activity)
     {
-        if (!str_contains(auth()->user()->roles->first()?->name ?? '', 'ajudan_')) {
+        $user = auth()->user();
+
+        if (! str_contains($user->roles->first()?->name ?? '', 'ajudan_')) {
             abort(403, 'Hanya ajudan yang dapat mengelola kehadiran dan disposisi.');
         }
 
@@ -24,6 +26,10 @@ class ActivityDispositionController extends Controller
         ]);
 
         $fromLeaderId = $validated['from_leader_id'];
+
+        if ($user->leader_id && (int) $fromLeaderId !== (int) $user->leader_id) {
+            abort(403, 'Anda hanya dapat mengelola agenda pimpinan Anda.');
+        }
 
         $this->dispositionService->handleDisposition(
             $activity,

@@ -18,7 +18,6 @@ use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityController extends Controller
@@ -339,8 +338,7 @@ class ActivityController extends Controller
 
         if ($activity->companions->isNotEmpty()) {
             $description[] = 'Pendamping: '.$activity->companions
-                ->pluck('position')
-                ->map(fn ($position) => Str::title((string) $position))
+                ->map(fn ($companion) => $companion->displayTitle())
                 ->join(', ');
         }
 
@@ -408,16 +406,7 @@ class ActivityController extends Controller
 
         $dateFormatted = Carbon::parse($dateFilter)->locale('id')->translatedFormat('l, j F Y');
 
-        $posLower = strtolower($leader->position ?? '');
-        if (str_contains($posLower, 'wakil') || str_contains($posLower, 'wabup')) {
-            $leaderTitle = 'Wabup';
-        } elseif (str_contains($posLower, 'bupati')) {
-            $leaderTitle = 'Bupati';
-        } elseif (str_contains($posLower, 'sekda')) {
-            $leaderTitle = 'Sekda';
-        } else {
-            $leaderTitle = ucwords($posLower);
-        }
+        $leaderTitle = $leader->agendaTitle();
 
         $formatActivity = function (Activity $activity, int $no, int $total): array {
             $rows = [];
@@ -442,8 +431,8 @@ class ActivityController extends Controller
                 ? ($activity->organization?->name ?? '-')
                 : ($activity->organizer_text ?: '-');
             $companions = $activity->companions->count() > 0
-                ? $activity->companions->pluck('position')
-                    ->map(fn ($p) => Str::title($p))
+                ? $activity->companions
+                    ->map(fn ($companion) => $companion->displayTitle())
                     ->join(', ')
                 : null;
 
@@ -483,7 +472,7 @@ class ActivityController extends Controller
             }
 
             if ($activity->parent_activity_id) {
-                $rows[] = '*Mendampingi '.Str::title($activity->parentActivity?->leader?->position ?? '-').'*';
+                $rows[] = '*Mendampingi '.($activity->parentActivity?->leader?->displayTitle() ?? '-').'*';
             }
 
             return $rows;
@@ -554,11 +543,16 @@ class ActivityController extends Controller
         $dateFilter = $request->input('date', Carbon::today()->toDateString());
         $statusFilter = $request->input('status');
         $user = auth()->user();
+        $mainLeaders = Leader::where('is_active', true)
+            ->where('hierarchy_level', '<=', Leader::MAIN_MAX_LEVEL)
+            ->orderBy('hierarchy_level')
+            ->get();
+
         if ($user->leader_id && $user->leader) {
             $leaderFilter = $user->leader->position;
         }
-        if (! auth()->user()->leader_id && ! $leaderFilter) {
-            return view('activities.select-leader', compact('dateFilter'));
+        if (! $user->leader_id && ! $leaderFilter) {
+            return view('activities.select-leader', compact('dateFilter', 'mainLeaders'));
         }
 
         $activities = $this->queryService->getPaginatedActivities(10, $search, $leaderFilter, $dateFilter, $statusFilter);
@@ -574,7 +568,7 @@ class ActivityController extends Controller
             $initialView = 'table';
         }
 
-        $viewData = compact('activities', 'timelineData', 'search', 'leaderFilter', 'dateFilter', 'statusFilter', 'leaders', 'locations', 'organizations', 'protocolOfficers', 'initialView');
+        $viewData = compact('activities', 'timelineData', 'search', 'leaderFilter', 'dateFilter', 'statusFilter', 'leaders', 'mainLeaders', 'locations', 'organizations', 'protocolOfficers', 'initialView');
 
         if ($request->ajax()) {
             return response()->view('activities._content', $viewData);
@@ -596,7 +590,7 @@ class ActivityController extends Controller
                 return $leader->id === $user->leader_id;
             }
 
-            return in_array($leader->hierarchy_level, [1, 2, 3]);
+            return $leader->isMainLeader();
         });
 
         $defaultLeaderId = null;
@@ -660,6 +654,10 @@ class ActivityController extends Controller
         $isAjudan = str_contains($roleName, 'ajudan_');
         $isSekpri = str_contains($roleName, 'sekpri_');
 
+        if ($user?->leader_id && ($isAjudan || $isSekpri)) {
+            $data['leader_id'] = $user->leader_id;
+        }
+
         $data['status'] = ($isAjudan || $isSekpri) ? 'submitted' : 'draft';
 
         $activity = $this->service->createActivity($data);
@@ -707,6 +705,8 @@ class ActivityController extends Controller
 
     public function edit(Request $request, Activity $activity)
     {
+        $this->ensureCanManageActivity($activity);
+
         $leaders = Leader::where('is_active', true)->orderBy('hierarchy_level')->get();
 
         $user = auth()->user();
@@ -715,7 +715,7 @@ class ActivityController extends Controller
                 return $leader->id === $user->leader_id;
             }
 
-            return in_array($leader->hierarchy_level, [1, 2, 3]);
+            return $leader->isMainLeader();
         });
 
         $locations = Location::orderBy('name')->get();
@@ -731,6 +731,8 @@ class ActivityController extends Controller
 
     public function update(UpdateActivityRequest $request, Activity $activity)
     {
+        $this->ensureCanManageActivity($activity);
+
         $data = $request->validated();
         $data['is_disposition'] = $request->boolean('is_disposition');
         $data['is_tentative'] = $request->boolean('is_tentative');
@@ -789,6 +791,8 @@ class ActivityController extends Controller
 
     public function updateStatus(Request $request, Activity $activity)
     {
+        $this->ensureCanManageActivity($activity);
+
         $validated = $request->validate([
             'status' => 'required|in:draft,submitted,revision,approved,rejected,cancelled',
             'revision_notes' => 'nullable|string',
@@ -811,6 +815,8 @@ class ActivityController extends Controller
 
     public function destroy(Activity $activity)
     {
+        $this->ensureCanManageActivity($activity);
+
         $user = auth()->user();
         $isCreator = $activity->created_by === $user->id;
         $roleName = $user->roles->first()?->name ?? '';
@@ -846,5 +852,33 @@ class ActivityController extends Controller
             ->log('Mendisposisikan agenda ini kepada: '.$leader->name.' ('.$leader->position.')');
 
         return redirect()->back()->with('success', 'Agenda berhasil didisposisikan.');
+    }
+
+    /**
+     * Batasi ajudan/sekpri agar hanya mengelola agenda pimpinannya sendiri.
+     */
+    private function ensureCanManageActivity(Activity $activity): void
+    {
+        $user = auth()->user();
+
+        if ($user->hasRole('admin')) {
+            return;
+        }
+
+        $roleName = $user->roles->first()?->name ?? '';
+        $isAjudanOrSekpri = str_contains($roleName, 'ajudan_') || str_contains($roleName, 'sekpri_');
+
+        if (! $isAjudanOrSekpri || ! $user->leader_id) {
+            return;
+        }
+
+        $leaderIds = array_filter([
+            (int) $activity->leader_id,
+            (int) $activity->original_leader_id,
+        ]);
+
+        if (! in_array((int) $user->leader_id, $leaderIds, true)) {
+            abort(403, 'Anda hanya dapat mengelola agenda pimpinan Anda.');
+        }
     }
 }

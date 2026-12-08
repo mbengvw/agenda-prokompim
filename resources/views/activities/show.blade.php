@@ -98,7 +98,7 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                                 <div>
                                     <h3 class="text-xs font-bold text-teal-800 uppercase tracking-wider mb-1">Pimpinan (Utama)</h3>
-                                    <p class="text-gray-900 font-semibold">{{ $activity->leader?->name ?: '-' }} <span class="text-gray-500 font-normal text-sm">({{ $activity->leader?->position ?: '-' }})</span></p>
+                                    <p class="text-gray-900 font-semibold">{{ $activity->leader?->name ?: '-' }} <span class="text-gray-500 font-normal text-sm">({{ $activity->leader?->displayTitle() ?: '-' }})</span></p>
                                 </div>
                                 
                                 <div>
@@ -106,7 +106,7 @@
                                     @if($activity->companions->count() > 0)
                                         <ul class="list-disc list-inside text-gray-900">
                                             @foreach($activity->companions as $comp)
-                                                <li>{{ $comp->name }} <span class="text-gray-500 text-sm">({{ $comp->position }})</span></li>
+                                                <li>{{ $comp->name }} <span class="text-gray-500 text-sm">({{ $comp->displayTitle() }})</span></li>
                                             @endforeach
                                         </ul>
                                     @else
@@ -119,7 +119,7 @@
                                 <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-r-lg max-w-lg">
                                     <h3 class="text-xs font-bold text-indigo-800 uppercase tracking-wider mb-1">Disposisi Kepada</h3>
                                     @php $dispoTo = \App\Models\Leader::find($activity->disposition_to_id); @endphp
-                                    <p class="text-indigo-900 font-bold">{{ $dispoTo?->name }} <span class="font-normal text-sm">({{ $dispoTo?->position }})</span></p>
+                                    <p class="text-indigo-900 font-bold">{{ $dispoTo?->name }} <span class="font-normal text-sm">({{ $dispoTo?->displayTitle() }})</span></p>
                                 </div>
                             @endif
 

@@ -185,7 +185,7 @@
                                 <tr>
                                     <td class="label-col">Pendamping</td>
                                     <td class="colon-col">:</td>
-                                    <td>{{ $activity->companions->pluck('position')->map(fn($p) => \Illuminate\Support\Str::title($p))->join(', ') }}
+                                    <td>{{ $activity->companions->map(fn($companion) => $companion->displayTitle())->join(', ') }}
                                     </td>
                                 </tr>
                             @endif
@@ -297,16 +297,7 @@
         $allActivities = $dihadiri->concat($didisposisi);
         $adcNames = $allActivities->pluck('adc')->filter()->unique()->join(', ');
 
-        $posLower = strtolower($leader->position ?? '');
-        if (str_contains($posLower, 'wakil') || str_contains($posLower, 'wabup')) {
-            $leaderTitle = 'Wabup';
-        } elseif (str_contains($posLower, 'bupati')) {
-            $leaderTitle = 'Bupati';
-        } elseif (str_contains($posLower, 'sekda')) {
-            $leaderTitle = 'Sekda';
-        } else {
-            $leaderTitle = ucwords($posLower);
-        }
+        $leaderTitle = $leader->agendaTitle();
     @endphp
 
     <div class="closing-section" style="margin-top: 25px; page-break-inside: avoid; font-size: 13px; line-height: 1.5;">

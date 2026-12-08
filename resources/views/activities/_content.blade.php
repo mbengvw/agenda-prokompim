@@ -182,7 +182,9 @@
                                     @if ($displayLeader)
                                         @php
                                             $position = strtolower($displayLeader->position);
-                                            if (str_contains($position, 'wakil bupati')) {
+                                            if (str_contains($position, 'pkk')) {
+                                                $badgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
+                                            } elseif (str_contains($position, 'wakil bupati')) {
                                                 $badgeClass = 'bg-purple-100 text-purple-800 border-purple-200';
                                             } elseif (str_contains($position, 'bupati')) {
                                                 $badgeClass = 'bg-primary-100 text-primary-800 border-primary-200';
@@ -197,7 +199,7 @@
                                         @endphp
                                         <span
                                             class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border {{ $badgeClass }}">
-                                            {{ $displayLeader->position }}
+                                            {{ $displayLeader->displayTitle() }}
                                         </span>
                                         <span
                                             class="text-sm font-bold text-gray-800">{{ $displayLeader->name }}</span>
@@ -599,7 +601,7 @@
                                             <div class="text-xs mb-1">
                                                 <span class="font-bold text-teal-800">Pendamping:</span>
                                                 <span
-                                                    class="text-gray-700 line-clamp-1">{{ $activity->companions->count() > 0 ? $activity->companions->pluck('position')->join(', ') : '-' }}</span>
+                                                    class="text-gray-700 line-clamp-1">{{ $activity->companions->count() > 0 ? $activity->companions->map(fn($companion) => $companion->displayTitle())->join(', ') : '-' }}</span>
                                             </div>
                                             <div class="text-xs mb-1">
                                                 <span class="font-bold text-teal-800">Narahubung:</span>
@@ -691,7 +693,7 @@
                                 <div>
                                     <h3 class="font-bold text-gray-800 text-sm leading-tight">
                                         {{ $td['leader']->name }}</h3>
-                                    <p class="text-xs text-gray-500">{{ $td['leader']->position }}</p>
+                                    <p class="text-xs text-gray-500">{{ $td['leader']->displayTitle() }}</p>
                                 </div>
                                 @if ($td['has_conflict'])
                                     <span title="Terdapat jadwal bentrok" class="flex h-3 w-3 relative">
@@ -717,7 +719,11 @@
                                 @foreach ($td['activities'] as $la)
                                     @php
                                         $position = strtolower($td['leader']->position ?? '');
-                                        if (str_contains($position, 'wakil bupati')) {
+                                        if (str_contains($position, 'pkk')) {
+                                            $bgClass = $la['is_primary']
+                                                ? 'bg-rose-500 border-rose-600 text-white'
+                                                : 'bg-rose-100 border-rose-300 text-rose-800 border-dashed';
+                                        } elseif (str_contains($position, 'wakil bupati')) {
                                             $bgClass = $la['is_primary']
                                                 ? 'bg-purple-500 border-purple-600 text-white'
                                                 : 'bg-purple-100 border-purple-300 text-purple-800 border-dashed';

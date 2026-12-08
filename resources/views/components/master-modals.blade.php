@@ -202,7 +202,18 @@
         const nameInput = document.getElementById('ldr_name');
         const positionInput = document.getElementById('ldr_position');
         const hierarchyInput = document.getElementById('ldr_hierarchy');
-        
+
+        const pos = positionInput.value.toLowerCase();
+        if (pos.includes('pkk')) {
+            hierarchyInput.value = 4;
+        } else if (pos.includes('wakil bupati') || pos.includes('wabup')) {
+            hierarchyInput.value = 2;
+        } else if (pos.includes('bupati')) {
+            hierarchyInput.value = 1;
+        } else if (pos.includes('sekda') || pos.includes('sekretaris daerah')) {
+            hierarchyInput.value = 3;
+        }
+
         btn.disabled = true;
         btn.innerHTML = 'Menyimpan...';
         errorEl.classList.add('hidden');
@@ -230,19 +241,11 @@
                 const newText = newLeader.name + ' (' + newLeader.position + ')';
                 const newValue = newLeader.id.toString();
                 
-                // Hitung level berdasarkan jabatan
-                let level = 4;
-                const pos = newLeader.position.toLowerCase();
-                if (pos.includes('wakil bupati')) {
-                    level = 2;
-                } else if (pos.includes('bupati')) {
-                    level = 1;
-                } else if (pos.includes('sekda') || pos.includes('sekretaris daerah')) {
-                    level = 3;
-                }
-                
+                // Gunakan level yang sudah disimpan agar pimpinan level 4 (Ketua TP PKK) ikut tampil.
+                let level = parseInt(newLeader.hierarchy_level ?? hierarchyInput.value, 10) || 4;
+
                 // Tambahkan ke dropdown utama (Pimpinan Utama)
-                if (level <= 3) {
+                if (level <= 4) {
                     const leaderSelect = document.querySelector('select[name="leader_id"]');
                     if (leaderSelect) {
                         const opt = document.createElement('option');

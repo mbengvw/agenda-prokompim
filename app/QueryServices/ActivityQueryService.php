@@ -64,22 +64,10 @@ class ActivityQueryService
             ->when($leaderFilter, function ($query) use ($leaderFilter) {
                 $query->whereRaw('LOWER(position) = ?', [strtolower($leaderFilter)]);
             })
-            ->get()->map(function ($leader) {
-                $pos = strtolower($leader->position);
-                if (str_contains($pos, 'bupati') && ! str_contains($pos, 'wakil')) {
-                    $leader->level = 1;
-                } elseif (str_contains($pos, 'wakil bupati')) {
-                    $leader->level = 2;
-                } elseif (str_contains($pos, 'sekda') || str_contains($pos, 'sekretaris daerah')) {
-                    $leader->level = 3;
-                } else {
-                    $leader->level = 4;
-                }
-
-                return $leader;
-            })->filter(function ($leader) {
-                return $leader->level < 4;
-            })->sortBy('level')->values();
+            ->get()
+            ->filter(fn (Leader $leader) => $leader->isMainLeader())
+            ->sortBy('hierarchy_level')
+            ->values();
 
         $query = $this->model->with(['companions', 'location', 'organization', 'leader'])
             ->whereDate('activity_date', $date)

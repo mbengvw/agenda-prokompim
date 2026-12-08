@@ -144,7 +144,7 @@
                                     mainLeaderId: '{{ old('leader_id', $defaultLeaderId ?? '') }}',
                                     options: [
                                         @foreach($leaders as $ld)
-                                            { value: '{{ $ld->id }}', text: '{{ addslashes(ucwords(strtolower($ld->position))) }}', level: {{ $ld->hierarchy_level ?? 4 }} },
+                                            { value: '{{ $ld->id }}', text: '{{ addslashes($ld->displayTitle()) }}', level: {{ $ld->hierarchy_level ?? 4 }} },
                                         @endforeach
                                     ],
                                     selected: {{ json_encode(array_map('strval', old('companion_ids', []))) }},
