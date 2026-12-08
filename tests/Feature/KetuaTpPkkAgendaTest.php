@@ -62,6 +62,37 @@ test('ketua tp pkk can be selected as the main leader when creating an agenda', 
         ->assertSee($this->tpPkk->name);
 });
 
+test('leader specific user sees their leader card without the switch link', function () {
+    $user = User::factory()->create(['leader_id' => $this->tpPkk->id]);
+
+    $this->actingAs($user)
+        ->get(route('activities.index'))
+        ->assertOk()
+        ->assertSee('Ketua TP PKK')
+        ->assertDontSee('Ganti Pimpinan');
+});
+
+test('leader specific user sees their leader photo when available', function () {
+    $user = User::factory()->create(['leader_id' => $this->bupati->id]);
+
+    $this->actingAs($user)
+        ->get(route('activities.index'))
+        ->assertOk()
+        ->assertSee('images/bupati.jpeg')
+        ->assertSee('Bupati')
+        ->assertDontSee('Ganti Pimpinan');
+});
+
+test('admin still sees the leader switch link and photo', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('activities.index', ['leader' => 'bupati']))
+        ->assertOk()
+        ->assertSee('images/bupati.jpeg')
+        ->assertSee('Ganti Pimpinan');
+});
+
 test('ketua tp pkk appears in the timeline alongside other main leaders', function () {
     $date = '2026-11-10';
 

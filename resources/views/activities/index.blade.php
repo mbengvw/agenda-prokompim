@@ -30,21 +30,23 @@
                 </div>
             @endif
 
-            <!-- Active Leader Context Icon for Protocol -->
-            @if (!auth()->user()->leader_id && $leaderFilter)
+            <!-- Active Leader Context -->
+            @if ($activeLeader)
                 <div class="mb-6 flex justify-center">
                     @php
                         $fallbackIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />';
-                        $activeLeader = collect($mainLeaders ?? [])->first(
-                            fn ($leader) => strcasecmp($leader->position, $leaderFilter) === 0,
-                        );
+                        $canSwitchLeader = ! auth()->user()->leader_id;
+                        $leaderCardClass = 'flex flex-col items-center justify-center p-4 sm:p-6 w-48 sm:w-64 rounded-2xl shadow-sm border bg-gradient-to-br from-primary-50 to-primary-100 border-primary-500 ring-2 ring-primary-300 ring-offset-1 transform -translate-y-1 shadow-md'.($canSwitchLeader ? ' hover:shadow-lg transition-all duration-300 group' : '');
                     @endphp
 
-                    @if ($activeLeader)
+                    @if ($canSwitchLeader)
                         <a href="{{ route('activities.index', ['leader' => '', 'date' => $dateFilter, 'view' => request('view')]) }}"
                             data-sync-href="leader-context"
-                            class="flex flex-col items-center justify-center p-4 sm:p-6 w-48 sm:w-64 rounded-2xl shadow-sm border bg-gradient-to-br from-primary-50 to-primary-100 border-primary-500 ring-2 ring-primary-300 ring-offset-1 transform -translate-y-1 shadow-md hover:shadow-lg transition-all duration-300 group"
+                            class="{{ $leaderCardClass }}"
                             title="Klik untuk Ganti Pimpinan">
+                    @else
+                        <div class="{{ $leaderCardClass }}">
+                    @endif
                             <div
                                 class="w-12 h-12 sm:w-16 sm:h-16 rounded-full overflow-hidden flex items-center justify-center mb-3 transition-colors duration-300 bg-primary-600 text-white shadow-inner group-hover:bg-primary-700 relative">
                                 @if ($activeLeader->photoPath())
@@ -61,11 +63,16 @@
                                 class="font-extrabold text-sm sm:text-base tracking-wider uppercase text-primary-800 text-center leading-tight">
                                 {{ $activeLeader->displayTitle() }}
                             </span>
-                            <span
-                                class="mt-2 text-[10px] text-primary-600 font-medium bg-white px-2 py-0.5 rounded-full border border-primary-200 group-hover:bg-primary-50">
-                                Ganti Pimpinan &rarr;
-                            </span>
+                            @if ($canSwitchLeader)
+                                <span
+                                    class="mt-2 text-[10px] text-primary-600 font-medium bg-white px-2 py-0.5 rounded-full border border-primary-200 group-hover:bg-primary-50">
+                                    Ganti Pimpinan &rarr;
+                                </span>
+                            @endif
+                    @if ($canSwitchLeader)
                         </a>
+                    @else
+                        </div>
                     @endif
                 </div>
             @endif

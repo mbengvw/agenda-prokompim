@@ -555,6 +555,10 @@ class ActivityController extends Controller
             return view('activities.select-leader', compact('dateFilter', 'mainLeaders'));
         }
 
+        $activeLeader = $user->leader_id && $user->leader
+            ? $user->leader
+            : $mainLeaders->first(fn ($leader) => strcasecmp($leader->position, (string) $leaderFilter) === 0);
+
         $activities = $this->queryService->getPaginatedActivities(10, $search, $leaderFilter, $dateFilter, $statusFilter);
         $timelineData = $this->queryService->getTimelineData($dateFilter, null, $leaderFilter); // Status removed
 
@@ -568,7 +572,7 @@ class ActivityController extends Controller
             $initialView = 'table';
         }
 
-        $viewData = compact('activities', 'timelineData', 'search', 'leaderFilter', 'dateFilter', 'statusFilter', 'leaders', 'mainLeaders', 'locations', 'organizations', 'protocolOfficers', 'initialView');
+        $viewData = compact('activities', 'timelineData', 'search', 'leaderFilter', 'dateFilter', 'statusFilter', 'leaders', 'mainLeaders', 'activeLeader', 'locations', 'organizations', 'protocolOfficers', 'initialView');
 
         if ($request->ajax()) {
             return response()->view('activities._content', $viewData);
